@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptAudio Studio</title>
+<style>
+/* ------------------------------------------------------------------ theme
+   Everything is inline: no CDN, no webfonts, no external requests. The studio
+   has to work offline and inside a sandboxed preview frame. */
+:root{
+  --bg:#0b0e13; --bg2:#11151d; --bg3:#171c26; --line:#232a37; --line2:#2e3746;
+  --fg:#e6ebf2; --fg2:#9aa7b8; --fg3:#6b7889;
+  --acc:#4ea1ff; --acc2:#7c5cff; --ok:#3ddc97; --warn:#ffb454; --bad:#ff5d6c;
+  --a:#4ea1ff; --b:#ff9f43;
+  --r:10px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{background:var(--bg);color:var(--fg);
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,Cantarell,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--bg3);border:1px solid var(--line2);color:var(--fg);
+  border-radius:8px;padding:6px 12px;transition:.15s}
+button:hover:not(:disabled){border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:linear-gradient(180deg,#2f7fe0,#2567bd);border-color:#3b8ae8;color:#fff;font-weight:600}
+button.primary:hover:not(:disabled){filter:brightness(1.12)}
+button.ghost{background:transparent}
+button.on{background:#1d3557;border-color:var(--acc);color:#fff}
+a{color:var(--acc)}
+code,.mono{font-family:var(--mono);font-size:12px}
+h1,h2,h3{margin:0;font-weight:600}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:6px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ------------------------------------------------------------------ layout */
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--bg2);
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header .logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.2px}
+header .logo svg{display:block}
+header .sp{flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11px;padding:3px 8px;border-radius:99px;background:var(--bg3);
+  border:1px solid var(--line);color:var(--fg2);white-space:nowrap}
+.chip b{color:var(--fg);font-weight:600}
+.chip.ok{border-color:#1f5c40;color:#8ff0c4}
+.chip.bad{border-color:#5c1f28;color:#ff9aa5}
+
+main{display:grid;grid-template-columns:300px minmax(0,1fr) 340px;gap:12px;padding:12px;
+  align-items:start;max-width:1900px;margin:0 auto}
+@media(max-width:1400px){main{grid-template-columns:260px minmax(0,1fr)}
+  .col-right{grid-column:1/-1}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.panel>h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--fg2);
+  padding:10px 12px;border-bottom:1px solid var(--line);background:var(--bg3);
+  display:flex;align-items:center;gap:8px}
+.panel>h2 .sp{flex:1}
+.panel .body{padding:12px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--fg2)}
+.dim{color:var(--fg3)}
+.small{font-size:12px}
+.tiny{font-size:11px}
+
+/* ---------------------------------------------------------------- library */
+.crumbs{display:flex;gap:4px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--fg2);flex-wrap:wrap}
+.crumbs button{padding:2px 7px;font-size:12px;border-radius:6px}
+.list{max-height:44vh;overflow:auto}
+.item{display:flex;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid #161b24;cursor:pointer}
+.item:hover{background:var(--bg3)}
+.item.sel{background:#16283f;box-shadow:inset 3px 0 0 var(--acc)}
+.item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .meta{font-family:var(--mono);font-size:11px;color:var(--fg3);white-space:nowrap}
+.item .ico{width:16px;text-align:center;color:var(--fg3);flex:none}
+.item.dir .ico{color:var(--acc)}
+
+/* ---------------------------------------------------------------- transport */
+.player{display:flex;flex-direction:column;gap:10px}
+canvas{display:block;width:100%;border-radius:8px;background:#080b10;border:1px solid var(--line)}
+.transport{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.abkeys{display:flex;gap:0;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.abkeys button{border:0;border-radius:0;background:var(--bg3);min-width:52px}
+.abkeys button[data-which="A"].on{background:#12314f;color:var(--a);box-shadow:inset 0 -2px 0 var(--a)}
+.abkeys button[data-which="B"].on{background:#3a2a12;color:var(--b);box-shadow:inset 0 -2px 0 var(--b)}
+.time{font-family:var(--mono);font-size:12px;color:var(--fg2);min-width:104px;text-align:center}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;background:var(--line2);
+  border-radius:3px;outline:none;flex:1;min-width:60px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+  background:var(--acc);cursor:pointer;border:0}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--acc);
+  cursor:pointer;border:0}
+select,input[type=text],input[type=number]{background:var(--bg3);border:1px solid var(--line2);
+  border-radius:8px;padding:5px 8px;color:var(--fg)}
+select:focus,input:focus{border-color:var(--acc);outline:none}
+
+/* ------------------------------------------------------------------ meters */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:8px}
+.card{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.card .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg3)}
+.card .v{font-family:var(--mono);font-size:17px;font-weight:600;margin-top:2px}
+.card .d{font-family:var(--mono);font-size:11px;margin-top:1px}
+.up{color:var(--ok)} .down{color:var(--bad)} .flat{color:var(--fg3)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:86px}
+.bars .b{flex:1;position:relative;background:#1a2130;border-radius:2px 2px 0 0;min-height:1px}
+.bars .b i{position:absolute;left:0;right:0;bottom:0;border-radius:2px 2px 0 0}
+.bars .b i.bef{background:#3b4759}
+.bars .b i.aft{background:linear-gradient(180deg,var(--acc),#2a6fb8)}
+
+/* ------------------------------------------------------------------ editor */
+details.stage{border-bottom:1px solid var(--line)}
+details.stage>summary{padding:9px 12px;cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center;
+  font-weight:600;font-size:13px}
+details.stage>summary::-webkit-details-marker{display:none}
+details.stage>summary:hover{background:var(--bg3)}
+details.stage>summary .tag{font-family:var(--mono);font-size:10.5px;color:var(--fg3);
+  border:1px solid var(--line2);border-radius:99px;padding:1px 7px}
+details.stage>summary .sp{flex:1}
+details.stage[open]>summary{background:#131a25;box-shadow:inset 3px 0 0 var(--acc2)}
+.knobs{padding:4px 12px 12px}
+.knob{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:4px 0}
+.knob label{font-size:12px;color:var(--fg2)}
+.knob .val{font-family:var(--mono);font-size:11.5px;color:var(--fg);min-width:58px;text-align:right}
+.knob input[type=range]{grid-column:1/-1}
+.knob select,.knob input[type=text]{grid-column:1/-1;width:100%}
+.hint{font-size:11px;color:var(--fg3);grid-column:1/-1;margin-top:-2px}
+
+/* ---------------------------------------------------------------- progress */
+.prog{height:6px;background:var(--bg3);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));
+  transition:width .2s}
+.log{font-family:var(--mono);font-size:11.5px;color:var(--fg2);max-height:180px;overflow:auto;
+  background:#080b10;border:1px solid var(--line);border-radius:8px;padding:8px}
+.log div{white-space:pre-wrap;word-break:break-word}
+.log .t{color:var(--fg3)}
+.warnbox{border:1px solid #5c4a1f;background:#241d0e;color:#ffd79a;border-radius:8px;padding:8px 10px;font-size:12.5px}
+.okbox{border:1px solid #1f5c40;background:#0d2019;color:#9df0c8;border-radius:8px;padding:8px 10px;font-size:12.5px}
+table.cmp{width:100%;border-collapse:collapse;font-size:12.5px}
+table.cmp th,table.cmp td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;
+  font-family:var(--mono)}
+table.cmp th:first-child,table.cmp td:first-child{text-align:left;font-family:inherit;color:var(--fg2)}
+table.cmp thead th{color:var(--fg3);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+footer{padding:10px 16px;color:var(--fg3);font-size:11.5px;border-top:1px solid var(--line);
+  display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.kbd{font-family:var(--mono);background:var(--bg3);border:1px solid var(--line2);border-bottom-width:2px;
+  border-radius:5px;padding:0 5px;font-size:11px}
+.drop{border:1px dashed var(--line2);border-radius:8px;padding:10px;text-align:center;color:var(--fg3);font-size:12px}
+.drop.hot{border-color:var(--acc);color:var(--acc);background:#101a26}
+.abx{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#10141c;border:1px solid var(--line);
+  border-radius:8px;padding:8px 10px}
+.abx .score{font-family:var(--mono);font-size:12px;color:var(--fg2)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="10.2" stroke="#4ea1ff" stroke-width="1.5"/>
+      <path d="M6.6 12h2l1.6-4.6L12.6 17l1.8-6.4 1.2 3.1h2" stroke="#7c5cff" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span>OptAudio&nbsp;Studio</span>
+    <span class="chip" id="version">–</span>
+  </div>
+  <div class="sp"></div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <!-- ============================================================ library -->
+  <div class="col-left stack">
+    <section class="panel">
+      <h2>Library <span class="sp"></span>
+        <button class="ghost tiny" id="btnRoot">+ folder</button>
+        <button class="ghost tiny" id="btnRefresh" title="rescan">⟳</button>
+      </h2>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="list" id="files"></div>
+      <div class="body">
+        <div class="drop" id="drop">or drop an audio file path here<br>
+          <input type="text" id="pathInput" placeholder="/path/to/song.mp3" style="width:100%;margin-top:6px">
+          <button class="tiny" id="btnPath" style="margin-top:6px">Open path</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="filePanel" hidden>
+      <h2>Selected file</h2>
+      <div class="body stack">
+        <div class="small" id="fileName" style="word-break:break-all"></div>
+        <div class="grid" id="fileCards"></div>
+        <div class="row">
+          <button id="btnAnalyze" class="ghost">Analyse</button>
+          <button id="btnPreview" class="ghost">A/B preview</button>
+          <button id="btnRender" class="primary">Enhance</button>
+        </div>
+        <div class="row small muted">
+          <label>from <input type="number" id="pvStart" value="20" min="0" step="1" style="width:66px"> s</label>
+          <label>for <input type="number" id="pvLen" value="20" min="3" max="120" step="1" style="width:60px"> s</label>
+        </div>
+        <div id="analyzeBox"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>AI stem separation <span class="sp"></span><span class="chip" id="aiChip">–</span></h2>
+      <div class="body stack small">
+        <div class="muted" id="aiText">The enhancer is pure DSP – no model, no download, no GPU.
+          Neural separation is an optional extra for stem-level 3D objects.</div>
+        <div class="row">
+          <button class="ghost tiny" id="btnAiDoctor">capability report</button>
+          <button class="ghost tiny" id="btnAiBench">benchmark</button>
+        </div>
+        <pre class="log" id="aiOut" style="display:none;max-height:220px"></pre>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================ centre -->
+  <div class="col-mid stack">
+    <section class="panel">
+      <h2>A/B monitor <span class="sp"></span>
+        <span class="tiny dim">sample-aligned · level-matched · gapless</span></h2>
+      <div class="body player">
+        <canvas id="wave" height="132"></canvas>
+        <div class="transport">
+          <button id="btnPlay" class="primary" disabled>▶ play</button>
+          <div class="abkeys" id="abkeys">
+            <button data-which="A" disabled>A</button>
+            <button data-which="B" disabled>B</button>
+          </div>
+          <span class="time" id="time">0.00 / 0.00 s</span>
+          <input type="range" id="seek" min="0" max="1000" value="0" disabled>
+          <button id="btnLoop" class="ghost tiny" title="loop the loaded window">loop</button>
+        </div>
+        <div class="row small muted">
+          <label class="row" style="gap:5px"><input type="checkbox" id="levelMatch" checked>
+            level match (blind-test fair)</label>
+          <span id="lmInfo" class="tiny dim"></span>
+          <span class="sp" style="flex:1"></span>
+          <span class="tiny dim"><span class="kbd">space</span> play · <span class="kbd">X</span> A/B ·
+            <span class="kbd">←→</span> seek</span>
+        </div>
+        <div class="abx" id="abxBox" hidden>
+          <b class="small">Blind ABX</b>
+          <span class="tiny muted">X is one of them, randomly. Can you hear which?</span>
+          <button class="ghost tiny" id="abxPlay">▶ play X</button>
+          <button class="tiny" data-guess="A">X = A</button>
+          <button class="tiny" data-guess="B">X = B</button>
+          <button class="ghost tiny" id="abxNew">new trial</button>
+          <span class="score" id="abxScore">0 / 0</span>
+          <span class="tiny dim" id="abxP"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Measured result <span class="sp"></span><span class="tiny dim" id="cmpHint"></span></h2>
+      <div class="body stack">
+        <div class="grid" id="meters"></div>
+        <div>
+          <div class="tiny muted" style="margin-bottom:4px">1/3-octave balance — <span style="color:#3b4759">■</span> before
+            <span style="color:var(--acc)">■</span> after (dB, relative)</div>
+          <div class="bars" id="bars"></div>
+          <div class="tiny dim" id="barsLabels" style="display:flex;gap:2px;margin-top:2px"></div>
+        </div>
+        <div>
+          <div class="tiny muted" style="margin-bottom:4px">Spectrum (dBFS)</div>
+          <canvas id="spec" height="140"></canvas>
+        </div>
+        <div id="resultBox"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================ right -->
+  <div class="col-right stack">
+    <section class="panel">
+      <h2>Profile</h2>
+      <div class="body stack">
+        <div class="row">
+          <select id="preset" style="flex:1"></select>
+          <button class="ghost tiny" id="btnReset" title="discard overrides">reset</button>
+        </div>
+        <div class="tiny muted" id="presetDesc"></div>
+        <div class="knob">
+          <label>Master intensity</label><span class="val" id="intensityVal">1.00</span>
+          <input type="range" id="intensity" min="0" max="1.5" step="0.05" value="1">
+          <span class="hint">Scales the creative stages only. Repair and loudness stay exactly as authored.</span>
+        </div>
+        <div id="summary" class="tiny muted"></div>
+      </div>
+      <div id="stages"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Render <span class="sp"></span><span class="tiny dim" id="jobState"></span></h2>
+      <div class="body stack">
+        <div class="prog"><i id="progBar"></i></div>
+        <div class="tiny muted" id="progText">idle</div>
+        <div class="row small">
+          <label class="row" style="gap:5px"><input type="checkbox" id="optVerify" checked> verify output</label>
+          <label class="row" style="gap:5px"><input type="checkbox" id="optUpmix" checked> mono upmix</label>
+        </div>
+        <div class="row">
+          <button id="btnRender2" class="primary" style="flex:1">Enhance selected file</button>
+          <button id="btnReport" class="ghost tiny" disabled>JSON report</button>
+          <button id="btnDownload" class="ghost tiny" disabled>download</button>
+        </div>
+        <div class="log" id="log"><div class="t">waiting for a render…</div></div>
+        <div id="warnings"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <span id="foot1">OptAudio Studio</span>
+  <span id="foot2"></span>
+  <span style="flex:1"></span>
+  <span id="foot3"></span>
+</footer>
+
+<script>
+"use strict";
+/* ==========================================================================
+   OptAudio Studio front end.
+
+   Plain DOM + Web Audio, no framework and no external requests. The interesting
+   part is the A/B engine: both sides of a preview are decoded into AudioBuffers
+   and played from ONE clock, so switching A/B happens at the exact same sample.
+   With <audio> elements you would get a few milliseconds of drift, which is
+   enough to smear transients and fool you into hearing a difference that is
+   only a time shift.
+   ========================================================================== */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+const state = {
+  status: null, preset: null, overrides: {}, intensity: 1.0, profile: null,
+  file: null, analysis: null, preview: null, job: null, pollTimer: null,
+  browsePath: null, lastResult: null,
+};
+
+/* ------------------------------------------------------------------- api */
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    let detail = r.status + " " + r.statusText;
+    try { detail = (await r.json()).detail || detail; } catch (e) { /* ignore */ }
+    throw new Error(detail);
+  }
+  return r.json();
+}
+const post = (path, body) => api(path, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+async function pollJob(id, onProgress) {
+  for (let i = 0; i < 4000; i++) {
+    const j = await api("/api/job/" + id);
+    if (onProgress) onProgress(j);
+    if (j.state === "done") return j.result;
+    if (j.state === "error") throw new Error(j.error || "job failed");
+    await new Promise(r => setTimeout(r, 250));
+  }
+  throw new Error("job timed out");
+}
+
+/* ---------------------------------------------------------------- schema
+   Which knobs the editor exposes, and how. The API accepts the whole profile
+   tree; this list is the part that is worth touching by hand. */
+const SCHEMA = [
+  { key: "repair", title: "Repair", tag: "rescue", knobs: [
+    { p: "repair.enabled", t: "check", l: "Repair stage on" },
+    { p: "repair.declip", t: "check", l: "Rebuild clipped samples" },
+    { p: "repair.clip_threshold_db", t: "range", l: "Clip detection", min: -12, max: -0.3, step: 0.1, u: "dBFS" },
+    { p: "repair.bandwidth_extend", t: "check", l: "Rebuild lost treble" },
+    { p: "repair.bwe_strength", t: "range", l: "Extension strength", min: 0, max: 1, step: 0.05 },
+    { p: "repair.bwe_air", t: "range", l: "Air band", min: 0, max: 1, step: 0.05 },
+    { p: "repair.dehum", t: "check", l: "Remove mains hum (auto detect)" },
+    { p: "repair.denoise_db", t: "range", l: "Denoise", min: 0, max: 18, step: 0.5, u: "dB" },
+    { p: "repair.deess_db", t: "range", l: "De-ess", min: 0, max: 12, step: 0.5, u: "dB" },
+    { p: "repair.highpass_hz", t: "range", l: "Rumble filter", min: 0, max: 60, step: 1, u: "Hz" },
+  ]},
+  { key: "tone", title: "Bass & tone", tag: "creative", knobs: [
+    { p: "tone_enabled", t: "check", l: "Tone stage on" },
+    { p: "tone.bass_db", t: "range", l: "Bass", min: -6, max: 12, step: 0.5, u: "dB" },
+    { p: "tone.bass_freq_hz", t: "range", l: "Bass centre", min: 40, max: 160, step: 1, u: "Hz" },
+    { p: "tone.bass_punch", t: "range", l: "Punch (tighten spread)", min: 0, max: 1, step: 0.05 },
+    { p: "tone.bass_drive", t: "range", l: "Bass harmonics", min: 0, max: 1, step: 0.05 },
+    { p: "tone.sub_amount", t: "range", l: "Sub octave synth", min: 0, max: 1, step: 0.05 },
+    { p: "tone.presence_db", t: "range", l: "Presence", min: -6, max: 8, step: 0.5, u: "dB" },
+    { p: "tone.air_db", t: "range", l: "Air", min: -6, max: 10, step: 0.5, u: "dB" },
+    { p: "tone.exciter", t: "range", l: "Exciter", min: 0, max: 1, step: 0.05 },
+    { p: "tone.saturation", t: "range", l: "Saturation", min: 0, max: 1, step: 0.05 },
+    { p: "tone.tilt_db", t: "range", l: "Tilt", min: -6, max: 6, step: 0.5, u: "dB" },
+  ]},
+  { key: "eq", title: "Tonal balance", tag: "creative", knobs: [
+    { p: "eq.enabled", t: "check", l: "EQ stage on" },
+    { p: "eq.target", t: "select", l: "House curve",
+      opts: [["harman_like", "Harman-like"], ["sony_ult", "Sony Ultimate"],
+             ["loud_pop", "Loud pop"], ["flat", "Flat"]] },
+    { p: "eq.strength", t: "range", l: "Match strength", min: 0, max: 1, step: 0.05 },
+    { p: "eq.max_boost_db", t: "range", l: "Max boost", min: 0, max: 12, step: 0.5, u: "dB" },
+    { p: "eq.max_cut_db", t: "range", l: "Max cut", min: 0, max: 15, step: 0.5, u: "dB" },
+  ]},
+  { key: "spatial", title: "3D image", tag: "creative", knobs: [
+    { p: "spatial.mode", t: "select", l: "Mode",
+      opts: [["off", "Off"], ["wide", "Wide (mono safe)"], ["crossfeed", "Crossfeed (mono safe)"],
+             ["hybrid", "Hybrid 3D"], ["binaural", "Full binaural"]],
+      hint: "Hybrid/binaural put the stage around your head; wide/crossfeed keep speakers and mono happy." },
+    { p: "spatial.amount", t: "range", l: "3D amount", min: 0, max: 1, step: 0.05 },
+    { p: "spatial.width", t: "range", l: "Width", min: 0.5, max: 2, step: 0.01, u: "×" },
+    { p: "spatial.speaker_angle", t: "range", l: "Speaker angle", min: 15, max: 70, step: 1, u: "°" },
+    { p: "spatial.room_size", t: "range", l: "Room size", min: 0, max: 1, step: 0.05 },
+    { p: "spatial.room_wet_db", t: "range", l: "Room level", min: -36, max: -4, step: 1, u: "dB" },
+    { p: "spatial.ambience", t: "range", l: "Ambience (sides)", min: 0, max: 1, step: 0.05 },
+    { p: "spatial.rear", t: "range", l: "Rear", min: 0, max: 1, step: 0.05 },
+    { p: "spatial.height", t: "range", l: "Height", min: 0, max: 1, step: 0.05 },
+    { p: "spatial.mono_bass_hz", t: "range", l: "Mono bass below", min: 0, max: 200, step: 5, u: "Hz" },
+    { p: "spatial.decorrelation", t: "range", l: "Widen narrow mixes", min: 0, max: 1, step: 0.05,
+      hint: "Synthesises side content when a “stereo” file has almost none – most rips do." },
+    { p: "spatial.head_size", t: "range", l: "Head size", min: 0.85, max: 1.15, step: 0.01, u: "×",
+      hint: "Personalisation: a smaller head shortens the interaural delay." },
+    { p: "spatial.hrtf", t: "select", l: "HRTF", opts: [["model", "Built-in model"]], dynamic: "hrtfs" },
+    { p: "spatial.crossfeed_db", t: "range", l: "Crossfeed level", min: -18, max: 0, step: 0.5, u: "dB" },
+  ]},
+  { key: "dynamics", title: "Glue", tag: "creative", knobs: [
+    { p: "dynamics.glue", t: "range", l: "Glue amount", min: 0, max: 1, step: 0.05 },
+    { p: "dynamics.threshold_db", t: "range", l: "Threshold", min: -45, max: 0, step: 1, u: "dB" },
+    { p: "dynamics.ratio", t: "range", l: "Ratio", min: 1, max: 8, step: 0.1, u: ":1" },
+    { p: "dynamics.attack_ms", t: "range", l: "Attack", min: 1, max: 60, step: 1, u: "ms" },
+    { p: "dynamics.release_ms", t: "range", l: "Release", min: 40, max: 600, step: 10, u: "ms" },
+  ]},
+  { key: "loudness", title: "Loudness", tag: "always", knobs: [
+    { p: "loudness.enabled", t: "check", l: "Normalise loudness" },
+    { p: "loudness.mode", t: "select", l: "Mode",
+      opts: [["target", "To target"], ["source", "Keep source level"], ["off", "Off"]] },
+    { p: "loudness.target_lufs", t: "range", l: "Target", min: -23, max: -8, step: 0.5, u: "LUFS",
+      hint: "-14 LUFS is what Spotify, YouTube and Tidal normalise to." },
+    { p: "loudness.ceiling_dbtp", t: "range", l: "True-peak ceiling", min: -6, max: -0.1, step: 0.1, u: "dBTP" },
+    { p: "loudness.limiter", t: "check", l: "True-peak limiter" },
+    { p: "loudness.dynamic", t: "check", l: "Dynamic (even out quiet/loud parts)" },
+  ]},
+  { key: "output", title: "Output", tag: "always", knobs: [
+    { p: "output.codec", t: "select", l: "Codec",
+      opts: [["mp3", "MP3"], ["m4a", "M4A / AAC"], ["opus", "Opus"], ["ogg", "Ogg Vorbis"],
+             ["flac", "FLAC"], ["wav", "WAV"]] },
+    { p: "output.mp3_mode", t: "select", l: "MP3 mode", opts: [["vbr", "VBR"], ["cbr", "CBR"]] },
+    { p: "output.mp3_vbr", t: "select", l: "VBR quality",
+      opts: [["V0", "V0 (~245k)"], ["V2", "V2 (~190k)"], ["V4", "V4 (~165k)"], ["V6", "V6 (~130k)"]] },
+    { p: "output.mp3_cbr", t: "select", l: "CBR bitrate",
+      opts: [["320k", "320 kbps"], ["256k", "256 kbps"], ["192k", "192 kbps"], ["128k", "128 kbps"]] },
+    { p: "output.sample_rate", t: "select", l: "Sample rate",
+      opts: [["source", "Keep source"], ["44100", "44.1 kHz"], ["48000", "48 kHz"], ["96000", "96 kHz"]] },
+    { p: "output.codec_headroom", t: "check", l: "Codec true-peak headroom",
+      hint: "Lossy codecs overshoot the ceiling: measured +0.8 dB for MP3, +2.5 dB for AAC. Keeping this on limits lower so the decoded file still holds the ceiling." },
+    { p: "output.keep_metadata", t: "check", l: "Copy tags & cover art" },
+  ]},
+];
+
+function getPath(obj, path) {
+  return path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+function setPath(obj, path, value) {
+  const parts = path.split(".");
+  let node = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (typeof node[parts[i]] !== "object" || node[parts[i]] === null) node[parts[i]] = {};
+    node = node[parts[i]];
+  }
+  node[parts[parts.length - 1]] = value;
+}
+
+/* ------------------------------------------------------------------ boot */
+async function boot() {
+  try {
+    state.status = await api("/api/status");
+  } catch (e) {
+    document.body.innerHTML = "<div style='padding:40px'>Cannot reach the OptAudio API: " +
+      String(e.message || e) + "</div>";
+    return;
+  }
+  const s = state.status;
+  $("#version").textContent = "v" + s.version;
+  const ff = s.ffmpeg || {};
+  const chips = [
+    ["ffmpeg", ff.ffmpeg_available ? (ff.ffmpeg_origin || "found") : "MISSING", !!ff.ffmpeg_available],
+    ["HRTF", (s.hrtfs || []).length > 1 ? ((s.hrtfs.length - 1) + " measured") : "model", true],
+    ["AI", s.ai && s.ai.available ? ("demucs · " + (s.ai.device || "cpu")) : "not installed",
+      !!(s.ai && s.ai.available)],
+    ["cores", (s.ai && s.ai.cpus) || "?", true],
+  ];
+  $("#chips").innerHTML = chips.map(c =>
+    '<span class="chip ' + (c[2] ? "ok" : "bad") + '">' + c[0] + " <b>" + esc(c[1]) + "</b></span>").join("");
+  $("#foot2").textContent = "ffmpeg: " + (ff.ffmpeg_path || "none");
+  $("#foot3").textContent = "home " + (s.home || "") + " · outputs " + ((s.outputs || []).join(", ") || "default");
+  if (s.ai && s.ai.estimate) {
+    $("#aiText").textContent = "Optional. Separating a 4-minute track here would take about " +
+      Math.round(s.ai.estimate.estimated_seconds) + " s on " + s.ai.estimate.on +
+      ". The DSP enhancer needs none of it.";
+  }
+  $("#aiChip").textContent = s.ai && s.ai.available ? "ready" : "off";
+  $("#aiChip").className = "chip " + (s.ai && s.ai.available ? "ok" : "");
+
+  const sel = $("#preset");
+  sel.innerHTML = (s.presets || []).map(p =>
+    '<option value="' + p.key + '"' + (p.key === s.default_preset ? " selected" : "") + ">" +
+    esc(p.name) + " — " + esc(p.tagline) + "</option>").join("");
+  state.preset = sel.value || s.default_preset;
+  await loadProfile();
+  buildEditor();
+  await browse(null);
+  sel.onchange = async () => { state.preset = sel.value; state.overrides = {}; await loadProfile(); syncEditor(); };
+  $("#btnReset").onclick = async () => { state.overrides = {}; $("#intensity").value = 1;
+    state.intensity = 1; await loadProfile(); syncEditor(); };
+  $("#intensity").oninput = e => {
+    state.intensity = parseFloat(e.target.value);
+    $("#intensityVal").textContent = state.intensity.toFixed(2);
+    updateSummary();
+  };
+  wireStatic();
+}
+
+async function loadProfile() {
+  state.profile = await api("/api/profile/" + encodeURIComponent(state.preset || "sony_xm9"));
+  const p = (state.status.presets || []).find(x => x.key === state.preset);
+  $("#presetDesc").textContent = p ? p.description : "";
+  updateSummary();
+}
+function updateSummary() {
+  const p = (state.status.presets || []).find(x => x.key === state.preset);
+  if (!p) return;
+  $("#summary").innerHTML = "<b>What it will do</b><br>" + (p.summary || []).map(esc).join("<br>");
+}
+
+/* ------------------------------------------------------------- library UI */
+async function browse(path) {
+  state.browsePath = path;
+  const box = $("#files");
+  box.innerHTML = '<div class="item"><span class="ico">…</span><span class="nm muted">loading</span></div>';
+  let data;
+  try { data = await api("/api/browse" + (path ? "?path=" + encodeURIComponent(path) : "")); }
+  catch (e) { box.innerHTML = '<div class="item"><span class="nm down">' + esc(e.message) + "</span></div>"; return; }
+  const crumbs = [];
+  crumbs.push('<button class="ghost tiny" data-p="">roots</button>');
+  if (data.path) {
+    const parts = data.path.split("/").filter(Boolean);
+    let acc = "";
+    for (const part of parts) {
+      acc += "/" + part;
+      crumbs.push('<span class="dim">/</span><button class="ghost tiny" data-p="' + esc(acc) + '">' + esc(part) + "</button>");
+    }
+  }
+  $("#crumbs").innerHTML = crumbs.join("");
+  $$("#crumbs button").forEach(b => b.onclick = () => browse(b.dataset.p || null));
+
+  const rows = [];
+  (data.folders || []).forEach(f => rows.push(
+    '<div class="item dir" data-dir="' + esc(f.path) + '"><span class="ico">▸</span>' +
+    '<span class="nm">' + esc(f.name) + "</span><span class=\"meta\">dir</span></div>"));
+  (data.files || []).forEach(f => rows.push(
+    '<div class="item" data-file="' + esc(f.path) + '"><span class="ico">♫</span>' +
+    '<span class="nm">' + esc(f.name) + '</span><span class="meta">' + fmtTime(f.duration) +
+    " · " + (f.kbps ? Math.round(f.kbps) + "k" : (f.codec || "?")) + "</span></div>"));
+  box.innerHTML = rows.join("") || '<div class="item"><span class="nm dim">empty – add a music folder above</span></div>';
+  $$("#files .item[data-dir]").forEach(el => el.onclick = () => browse(el.dataset.dir));
+  $$("#files .item[data-file]").forEach(el => el.onclick = () => selectFile(el.dataset.file, el));
+}
+
+async function selectFile(path, el) {
+  $$("#files .item").forEach(x => x.classList.remove("sel"));
+  if (el) el.classList.add("sel");
+  state.file = path; state.analysis = null; state.preview = null;
+  $("#filePanel").hidden = false;
+  $("#fileName").textContent = path;
+  $("#analyzeBox").innerHTML = "";
+  $("#fileCards").innerHTML = '<div class="card"><div class="k">probing</div><div class="v">…</div></div>';
+  let info;
+  try { info = await api("/api/info?path=" + encodeURIComponent(path)); } catch (e) { info = { error: e.message }; }
+  const cards = [
+    ["format", (info.codec || "?") + (info.ext ? " ." + info.ext : "")],
+    ["duration", fmtTime(info.duration)],
+    ["bitrate", info.kbps ? Math.round(info.kbps) + " kbps" : "–"],
+    ["channels", info.channels === 1 ? "mono" : (info.channels || "?") + " ch"],
+    ["sample rate", info.sample_rate ? (info.sample_rate / 1000).toFixed(1) + " kHz" : "–"],
+    ["size", fmtSize(info.size_bytes)],
+  ];
+  $("#fileCards").innerHTML = cards.map(c =>
+    '<div class="card"><div class="k">' + c[0] + '</div><div class="v" style="font-size:14px">' +
+    esc(String(c[1])) + "</div></div>").join("");
+  if (info.title && info.title !== info.name) {
+    $("#fileName").innerHTML = "<b>" + esc(info.artist ? info.artist + " — " + info.title : info.title) +
+      '</b><br><span class="dim">' + esc(path) + "</span>";
+  }
+  logLine("selected " + path);
+}
+
+/* --------------------------------------------------------------- editor */
+function buildEditor() {
+  const host = $("#stages");
+  host.innerHTML = "";
+  SCHEMA.forEach((st, idx) => {
+    const d = document.createElement("details");
+    d.className = "stage";
+    if (idx < 2) d.open = true;
+    d.innerHTML = "<summary>" + esc(st.title) + '<span class="sp"></span><span class="tag">' +
+      esc(st.tag) + '</span><span class="tag" data-sum></span></summary><div class="knobs" data-knobs></div>';
+    const knobs = $('[data-knobs]', d);
+    st.knobs.forEach(k => knobs.appendChild(makeKnob(k)));
+    host.appendChild(d);
+  });
+  syncEditor();
+}
+
+function makeKnob(k) {
+  const wrap = document.createElement("div");
+  wrap.className = "knob";
+  wrap.dataset.path = k.p;
+  const label = document.createElement("label");
+  label.textContent = k.l;
+  const val = document.createElement("span");
+  val.className = "val";
+  wrap.appendChild(label); wrap.appendChild(val);
+  let input;
+  if (k.t === "check") {
+    input = document.createElement("input");
+    input.type = "checkbox";
+    wrap.insertBefore(input, val);
+    val.remove();
+    input.onchange = () => applyOverride(k.p, input.checked);
+  } else if (k.t === "select") {
+    input = document.createElement("select");
+    (k.opts || []).forEach(o => {
+      const op = document.createElement("option");
+      op.value = o[0]; op.textContent = o[1];
+      input.appendChild(op);
+    });
+    val.remove();
+    input.onchange = () => applyOverride(k.p, input.value);
+  } else {
+    input = document.createElement("input");
+    input.type = "range";
+    input.min = k.min; input.max = k.max; input.step = k.step;
+    input.oninput = () => { applyOverride(k.p, parseFloat(input.value)); paintKnob(k, wrap); };
+  }
+  wrap.appendChild(input);
+  if (k.hint) {
+    const h = document.createElement("span");
+    h.className = "hint"; h.textContent = k.hint;
+    wrap.appendChild(h);
+  }
+  wrap._knob = k;
+  return wrap;
+}
+
+function paintKnob(k, wrap) {
+  const v = getPath(state.profile, k.p);
+  const input = $("input,select", wrap);
+  const val = $(".val", wrap);
+  if (input == null) return;
+  if (k.t === "check") { if (input.checked !== !!v) input.checked = !!v; return; }
+  if (k.t === "select") { input.value = v == null ? "" : String(v); return; }
+  const num = typeof v === "number" ? v : parseFloat(v);
+  if (isFinite(num)) input.value = num;
+  if (val) val.textContent = (isFinite(num) ? (Math.abs(num) >= 100 ? num.toFixed(0) : num.toFixed(2)) : "–") +
+    (k.u ? " " + k.u : "");
+  const overridden = getPath(state.overrides, k.p) !== undefined;
+  wrap.style.opacity = overridden ? "1" : "";
+  if (val) val.style.color = overridden ? "var(--acc)" : "";
+}
+
+function syncEditor() {
+  // refresh the dynamic HRTF list from the server state
+  const hrtfSel = $('.knob[data-path="spatial.hrtf"] select');
+  if (hrtfSel && state.status) {
+    const cur = getPath(state.profile, "spatial.hrtf") || "model";
+    hrtfSel.innerHTML = (state.status.hrtfs || []).map(h =>
+      '<option value="' + esc(h.id) + '"' + (h.id === cur ? " selected" : "") + ">" +
+      esc(h.name) + (h.kind === "measured" ? " (measured)" : "") + "</option>").join("");
+  }
+  $$(".knob[data-path]").forEach(w => paintKnob(w._knob, w));
+  SCHEMA.forEach(st => {
+    const sum = $('.knob[data-path="' + st.knobs[0].p + '"]');
+    const det = sum ? sum.closest("details") : null;
+    if (!det) return;
+    const n = st.knobs.filter(k => getPath(state.overrides, k.p) !== undefined).length;
+    const tag = $$("[data-sum]", det)[0];
+    if (tag) { tag.textContent = n ? n + " edited" : ""; tag.style.color = n ? "var(--acc)" : ""; }
+  });
+}
+
+function applyOverride(path, value) {
+  setPath(state.overrides, path, value);
+  setPath(state.profile, path, value);
+  syncEditor();
+}
+
+/* --------------------------------------------------------------- render */
+function wireStatic() {
+  $("#btnRefresh").onclick = () => browse(state.browsePath);
+  $("#btnRoot").onclick = async () => {
+    const p = prompt("Add a music folder (absolute path):", state.status.home || "");
+    if (!p) return;
+    try { await post("/api/roots", { path: p }); await browse(null); }
+    catch (e) { alert("Could not add folder: " + e.message); }
+  };
+  $("#btnPath").onclick = () => {
+    const v = $("#pathInput").value.trim();
+    if (v) selectFile(v, null);
+  };
+  $("#pathInput").onkeydown = e => { if (e.key === "Enter") $("#btnPath").click(); };
+  $("#btnAnalyze").onclick = () => doAnalyze();
+  $("#btnPreview").onclick = () => doPreview();
+  $("#btnRender").onclick = () => doRender();
+  $("#btnRender2").onclick = () => doRender();
+  $("#btnReport").onclick = () => showReport();
+  $("#btnDownload").onclick = () => {
+    if (state.lastResult && state.lastResult.dst) {
+      window.open("/api/media?download=true&path=" + encodeURIComponent(state.lastResult.dst), "_blank");
+    }
+  };
+  $("#btnPlay").onclick = () => player.toggle();
+  $("#btnLoop").onclick = e => { player.loop = !player.loop; e.target.classList.toggle("on", player.loop); };
+  $$("#abkeys button").forEach(b => b.onclick = () => player.switchTo(b.dataset.which));
+  $("#seek").oninput = e => { if (player.ready) player.seekTo(parseFloat(e.target.value) / 1000 * player.duration); };
+  $("#levelMatch").onchange = () => player.applyLevel();
+  $$("#abxBox button[data-guess]").forEach(b => b.onclick = () => abxGuess(b.dataset.guess));
+  $("#abxNew").onclick = () => abxNew();
+  $("#abxPlay").onclick = () => player.switchTo(player.abxX);
+  $("#btnAiDoctor").onclick = async () => {
+    const out = $("#aiOut"); out.style.display = "block"; out.textContent = "loading…";
+    try { const r = await api("/api/ai/doctor"); out.textContent = r.text; }
+    catch (e) { out.textContent = "error: " + e.message; }
+  };
+  $("#btnAiBench").onclick = async () => {
+    const out = $("#aiOut"); out.style.display = "block"; out.textContent = "benchmarking…";
+    try {
+      const { job } = await post("/api/ai/benchmark", { seconds: 10 });
+      const r = await pollJob(job);
+      out.textContent = JSON.stringify(r, null, 2);
+    } catch (e) { out.textContent = "error: " + e.message; }
+  };
+  document.addEventListener("keydown", onKey);
+  window.addEventListener("resize", () => { drawWave(); drawSpec(); });
+}
+
+function onKey(e) {
+  if (/input|select|textarea/i.test(e.target.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); player.toggle(); }
+  else if (e.key === "x" || e.key === "X") { player.switchTo(player.which === "A" ? "B" : "A"); }
+  else if (e.key === "ArrowLeft") { player.seekTo(player.offset - 2); }
+  else if (e.key === "ArrowRight") { player.seekTo(player.offset + 2); }
+}
+
+async function doAnalyze() {
+  if (!state.file) return alert("Select a file first.");
+  $("#analyzeBox").innerHTML = '<div class="tiny muted">measuring…</div>';
+  try {
+    const { job } = await api("/api/analyze?path=" + encodeURIComponent(state.file));
+    const m = await pollJob(job);
+    state.analysis = m;
+    paintAnalysis(m, null);
+    $("#analyzeBox").innerHTML = '<div class="okbox">Measured. Now render to compare before/after.</div>';
+  } catch (e) {
+    $("#analyzeBox").innerHTML = '<div class="warnbox">' + esc(e.message) + "</div>";
+  }
+}
+
+async function doPreview() {
+  if (!state.file) return alert("Select a file first.");
+  setBusy(true, "rendering A/B preview…");
+  try {
+    const { job } = await post("/api/preview", {
+      src: state.file, preset: state.preset, overrides: state.overrides,
+      intensity: state.intensity, start: parseFloat($("#pvStart").value) || 0,
+      seconds: parseFloat($("#pvLen").value) || 20, mono_upmix: $("#optUpmix").checked });
+    const res = await pollJob(job, paintProgress);
+    state.preview = res;
+    await player.load(res.original, res.enhanced, res.level_match);
+    paintAnalysis(res.before, res.after, res.delta);
+    $("#abxBox").hidden = false;
+    abxNew();
+    $("#resultBox").innerHTML = '<div class="okbox">A/B pair loaded: ' + res.seconds.toFixed(1) +
+      " s window, " + (res.seconds_taken || 0).toFixed(1) + " s of processing. Both sides start at the same " +
+      "source sample and are level matched, so switching is honest.</div>";
+    logLine("preview ready (" + (res.seconds_taken || 0).toFixed(1) + " s)");
+  } catch (e) {
+    $("#resultBox").innerHTML = '<div class="warnbox">preview failed: ' + esc(e.message) + "</div>";
+  } finally { setBusy(false); }
+}
+
+async function doRender() {
+  if (!state.file) return alert("Select a file first.");
+  setBusy(true, "enhancing…");
+  $("#log").innerHTML = "";
+  try {
+    const { job } = await post("/api/render", {
+      src: state.file, preset: state.preset, overrides: state.overrides, intensity: state.intensity,
+      verify: $("#optVerify").checked, mono_upmix: $("#optUpmix").checked, report: true });
+    const res = await pollJob(job, paintProgress);
+    state.lastResult = res;
+    paintAnalysis(res.before, res.after, res.delta);
+    paintResult(res);
+    $("#btnReport").disabled = false;
+    $("#btnDownload").disabled = false;
+    logLine("render done in " + res.seconds.toFixed(1) + " s -> " + res.dst);
+  } catch (e) {
+    $("#warnings").innerHTML = '<div class="warnbox">render failed: ' + esc(e.message) + "</div>";
+    logLine("FAILED: " + e.message);
+  } finally { setBusy(false, "idle"); }
+}
+
+function setBusy(on, text) {
+  ["#btnRender", "#btnRender2", "#btnPreview", "#btnAnalyze"].forEach(s => $(s).disabled = on);
+  if (text) $("#progText").textContent = text;
+  $("#jobState").textContent = on ? "working…" : "";
+}
+
+function paintProgress(j) {
+  const pct = Math.round((j.progress || 0) * 100);
+  $("#progBar").style.width = pct + "%";
+  $("#progText").textContent = pct + "% · " + (j.stage || j.state || "") + " · " + (j.message || "");
+  $("#jobState").textContent = j.state;
+}
+
+function logLine(text) {
+  const box = $("#log");
+  if (box.firstChild && box.firstChild.classList && box.firstChild.classList.contains("t") &&
+      box.children.length === 1) box.innerHTML = "";
+  const d = document.createElement("div");
+  const t = new Date();
+  d.innerHTML = '<span class="t">' + t.toTimeString().slice(0, 8) + "</span>  " + esc(text);
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+
+function paintResult(res) {
+  const w = res.warnings || [];
+  $("#warnings").innerHTML = w.length
+    ? w.map(x => '<div class="warnbox" style="margin-bottom:6px">⚠ ' + esc(x) + "</div>").join("")
+    : '<div class="okbox">No warnings.</div>';
+  const stages = (res.stages || []).filter(s => s.enabled).map(s =>
+    '<div><span class="t">' + s.title.padEnd(14) + "</span> " + (s.seconds || 0).toFixed(2) + "s  " +
+    esc(s.note || "") + "</div>").join("");
+  logLine("ok in " + res.seconds.toFixed(1) + " s (" +
+    (res.duration_s / Math.max(res.seconds, 0.001)).toFixed(1) + "× realtime), " +
+    (res.size_human || "") + " output");
+  $("#log").insertAdjacentHTML("beforeend", stages);
+  $("#cmpHint").textContent = res.src ? (res.seconds.toFixed(1) + " s of processing") : "";
+}
+
+function showReport() {
+  const res = state.lastResult;
+  if (!res) return;
+  const w = window.open("", "_blank");
+  w.document.title = "OptAudio report";
+  w.document.body.style.cssText = "background:#0b0e13;color:#e6ebf2;font:12px ui-monospace,monospace;padding:16px";
+  const pre = w.document.createElement("pre");
+  pre.textContent = JSON.stringify(res, null, 2);
+  w.document.body.appendChild(pre);
+}
+
+/* --------------------------------------------------------------- meters */
+const METERS = [
+  ["lufs_i", "Loudness", "LUFS", 1, "higher = louder"],
+  ["lra", "Loudness range", "LU", 1, "more = more dynamic"],
+  ["true_peak_db", "True peak", "dBTP", 1, "must stay ≤ ceiling"],
+  ["crest_db", "Crest factor", "dB", 1, "more = less squashed"],
+  ["plr", "Peak to loudness", "dB", 1, "the DR idea"],
+  ["bandwidth_hz", "Bandwidth", "Hz", 0, "rebuilt from the codec cut"],
+  ["target_deviation_db", "Target deviation", "dB", 1, "distance to the house curve"],
+  ["stereo.correlation", "Correlation", "", 3, "+1 mono, 0 wide, −1 out of phase"],
+  ["stereo.width_percent", "Width", "%", 1, ""],
+  ["stereo.side_mid_db", "Side / mid", "dB", 1, ""],
+  ["clipping.clipped_samples", "Clipped samples", "", 0, ""],
+  ["dc_db", "DC offset", "dB", 1, ""],
+];
+
+function paintAnalysis(before, after, delta) {
+  const host = $("#meters");
+  host.innerHTML = METERS.map(m => {
+    const b = before ? getPath(before, m[0]) : null;
+    const a = after ? getPath(after, m[0]) : null;
+    const fmt = v => v == null || !isFinite(v) ? "–" :
+      (m[3] === 0 ? String(Math.round(v)) : (m[0] === "bandwidth_hz" ? (v / 1000).toFixed(1) + " kHz"
+        : (v > 0 && m[2] ? "+" : "") + v.toFixed(m[3]) + (m[2] ? " " + m[2] : "")));
+    let d = "";
+    if (a != null && b != null && isFinite(a) && isFinite(b)) {
+      const diff = a - b;
+      const cls = Math.abs(diff) < (m[3] === 0 ? 0.5 : 0.005) ? "flat" : (diff > 0 ? "up" : "down");
+      const better = m[0] === "target_deviation_db" || m[0] === "true_peak_db" || m[0] === "clipping.clipped_samples"
+        ? diff < 0 : diff > 0;
+      d = '<div class="d ' + (Math.abs(diff) < 1e-9 ? "flat" : (better ? "up" : "down")) + '">' +
+        (diff > 0 ? "▲ +" : diff < 0 ? "▼ " : "• ") + (m[3] === 0 ? Math.round(diff) : diff.toFixed(m[3])) +
+        "</div>";
+      void cls;
+    }
+    return '<div class="card" title="' + esc(m[4]) + '"><div class="k">' + esc(m[1]) +
+      '</div><div class="v">' + fmt(a != null ? a : b) + "</div>" + d +
+      (a != null && b != null ? '<div class="d dim">was ' + fmt(b) + "</div>" : "") + "</div>";
+  }).join("");
+  paintBars(before, after);
+  drawSpec(before, after);
+}
+
+function paintBars(before, after) {
+  const src = after || before;
+  if (!src || !src.thirds_db) { $("#bars").innerHTML = ""; $("#barsLabels").innerHTML = ""; return; }
+  const hz = src.thirds_hz || [], db = src.thirds_db || [];
+  const db2 = (after && before && before.thirds_db) ? before.thirds_db : null;
+  const all = db2 ? db.concat(db2) : db;
+  const lo = Math.min.apply(null, all.concat([-40])), hi = Math.max.apply(null, all.concat([10]));
+  const span = Math.max(hi - lo, 1);
+  $("#bars").innerHTML = hz.map((f, i) => {
+    const hA = Math.max(1, ((db[i] - lo) / span) * 100);
+    const hB = db2 ? Math.max(1, ((db2[i] - lo) / span) * 100) : 0;
+    return '<div class="b" title="' + fmtHz(f) + ": " + db[i].toFixed(1) + " dB" +
+      (db2 ? " (was " + db2[i].toFixed(1) + ")" : "") + '">' +
+      (db2 ? '<i class="bef" style="height:' + hB + '%"></i>' : "") +
+      '<i class="aft" style="height:' + hA + '%;opacity:' + (db2 ? 0.85 : 1) + '"></i></div>';
+  }).join("");
+  const step = Math.ceil(hz.length / 12);
+  $("#barsLabels").innerHTML = hz.map((f, i) => (i % step === 0)
+    ? '<span style="flex:' + step + '">' + fmtHz(f) + "</span>" : "").join("");
+}
+
+function drawSpec(before, after) {
+  const cv = $("#spec"), ctx = cv.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 600, h = 140;
+  cv.width = w * dpr; cv.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const src = after || before;
+  if (!src || !src.spectrum_db) {
+    ctx.fillStyle = "#6b7889"; ctx.font = "12px system-ui";
+    ctx.fillText("no spectrum yet – analyse or render a file", 12, h / 2);
+    return;
+  }
+  const f = src.spectrum_hz, dbA = src.spectrum_db;
+  const dbB = (after && before && before.spectrum_db) ? before.spectrum_db : null;
+  const fMin = 20, fMax = Math.min(24000, f[f.length - 1] || 24000);
+  const X = v => (Math.log10(Math.max(v, fMin)) - Math.log10(fMin)) /
+                 (Math.log10(fMax) - Math.log10(fMin)) * w;
+  const lo = -110, hi = 0;
+  const Y = v => h - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * h;
+  ctx.strokeStyle = "#1b2230"; ctx.lineWidth = 1;
+  [100, 1000, 10000].forEach(g => { ctx.beginPath(); ctx.moveTo(X(g), 0); ctx.lineTo(X(g), h); ctx.stroke();
+    ctx.fillStyle = "#4c586a"; ctx.font = "10px ui-monospace,monospace";
+    ctx.fillText(g >= 1000 ? (g / 1000) + "k" : g + "", X(g) + 3, h - 4); });
+  [-20, -40, -60, -80].forEach(d => { ctx.beginPath(); ctx.moveTo(0, Y(d)); ctx.lineTo(w, Y(d)); ctx.stroke(); });
+  const curve = (db, color, fill) => {
+    ctx.beginPath();
+    for (let i = 0; i < f.length; i++) {
+      const x = X(f[i]), y = Y(db[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    if (fill) {
+      ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill();
+    } else { ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.stroke(); }
+  };
+  if (dbB) curve(dbB, "#5a6a80", null);
+  curve(dbA, dbB ? "#4ea1ff" : "#7c5cff", dbB ? null : "rgba(124,92,255,.14)");
+}
+
+/* ------------------------------------------------------- A/B web audio
+   One AudioContext, two decoded buffers, a single clock. Switching sides
+   restarts the other buffer at the exact sample the current one reached. */
+const player = {
+  ctx: null, bufs: {}, which: "A", playing: false, loop: true, ready: false,
+  srcNode: null, gainNode: null, startedAt: 0, startOffset: 0, levelMatch: null,
+  abxX: "A", abxHidden: true, raf: 0,
+
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.gainNode = this.ctx.createGain();
+      this.gainNode.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  },
+  async load(urlA, urlB, levelMatch) {
+    const ctx = this.ensure();
+    this.stop();
+    const dec = async u => {
+      const r = await fetch(u);
+      if (!r.ok) throw new Error("cannot fetch " + u + " (" + r.status + ")");
+      return ctx.decodeAudioData(await r.arrayBuffer());
+    };
+    const [a, b] = await Promise.all([
+      dec("/api/media?path=" + encodeURIComponent(urlA)),
+      dec("/api/media?path=" + encodeURIComponent(urlB))]);
+    this.bufs = { A: a, B: b };
+    this.levelMatch = levelMatch || null;
+    this.ready = true;
+    this.duration = Math.min(a.duration, b.duration);
+    this.startOffset = 0;
+    $("#btnPlay").disabled = false;
+    $$("#abkeys button").forEach(x => x.disabled = false);
+    $("#seek").disabled = false;
+    const lm = this.levelMatch || {};
+    const trimA = lm.original_trim_db || 0, trimB = lm.enhanced_trim_db || 0;
+    $("#lmInfo").textContent = (trimA || trimB)
+      ? "· " + (trimA ? "A" : "B") + " trimmed " + (trimA || trimB).toFixed(2) +
+        " dB so both sides are the same loudness"
+      : "";
+    this.applyLevel();
+    this.paintButtons();
+    drawWave();
+    this.tick();
+  },
+  applyLevel() {
+    // The server already level matched the files; the checkbox lets you hear
+    // what the loudness stage actually did (the honest, and louder, version).
+    const on = $("#levelMatch").checked;
+    const lm = this.levelMatch || {};
+    const trimA = lm.original_trim_db || 0, trimB = lm.enhanced_trim_db || 0;
+    // "Level match" OFF reveals the true level difference the enhancement
+    // introduced. We show it by attenuating the *other* side rather than
+    // boosting the trimmed one back up: same relative difference, and nothing
+    // clips in the browser.
+    const d = trimA || trimB;                       // dB, <= 0
+    const back = Math.pow(10, d / 20);
+    this.gains = on ? { A: 1.0, B: 1.0 }
+      : (trimA ? { A: 1.0, B: back } : { A: back, B: 1.0 });
+    if (this.gainNode) this.gainNode.gain.value = this.playing ? (this.gains[this.which] || 1) : 1;
+  },
+  get offset() {
+    if (!this.ready) return 0;
+    if (!this.playing) return this.startOffset;
+    return Math.min(this.duration, this.startOffset + (this.ctx.currentTime - this.startedAt));
+  },
+  switchTo(which) {
+    if (!this.ready || !this.bufs[which]) return;
+    const off = this.offset;
+    this.which = which;
+    this.paintButtons();
+    if (this.playing) { this.startAt(off); }
+    else { this.startOffset = off; }
+    drawWave(off);
+  },
+  startAt(off) {
+    const ctx = this.ensure();
+    if (this.srcNode) { try { this.srcNode.stop(); } catch (e) {} this.srcNode.disconnect(); }
+    const buf = this.bufs[this.which];
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.gainNode);
+    this.gainNode.gain.value = (this.gains && this.gains[this.which]) || 1;
+    const at = Math.max(0, Math.min(off, buf.duration - 0.01));
+    src.start(0, at);
+    src.onended = () => {
+      if (this.playing && this.loop) { this.startAt(0); }
+      else if (this.playing) { this.playing = false; this.startOffset = this.duration; this.paintButtons(); }
+    };
+    this.srcNode = src;
+    this.startedAt = ctx.currentTime;
+    this.startOffset = at;
+    this.playing = true;
+    this.paintButtons();
+  },
+  stop() {
+    this.playing = false;
+    if (this.srcNode) { try { this.srcNode.stop(); } catch (e) {} this.srcNode.disconnect(); this.srcNode = null; }
+    this.paintButtons();
+  },
+  toggle() {
+    if (!this.ready) return;
+    if (this.playing) { this.startOffset = this.offset; this.stop(); }
+    else this.startAt(this.offset >= this.duration - 0.02 ? 0 : this.offset);
+  },
+  seekTo(sec) {
+    if (!this.ready) return;
+    const off = Math.max(0, Math.min(this.duration - 0.01, sec));
+    if (this.playing) this.startAt(off); else { this.startOffset = off; drawWave(off); this.tickOnce(); }
+  },
+  paintButtons() {
+    $$("#abkeys button").forEach(b => b.classList.toggle("on", b.dataset.which === this.which && this.ready));
+    $("#btnPlay").textContent = this.playing ? "❚❚ pause" : "▶ play";
+    $("#btnPlay").classList.toggle("on", this.playing);
+  },
+  tickOnce() {
+    const off = this.offset;
+    $("#time").textContent = off.toFixed(2) + " / " + (this.duration || 0).toFixed(2) + " s";
+    $("#seek").value = this.duration ? String(off / this.duration * 1000) : "0";
+  },
+  tick() {
+    cancelAnimationFrame(this.raf);
+    const step = () => { this.tickOnce(); drawWave(this.offset, true); this.raf = requestAnimationFrame(step); };
+    step();
+  },
+};
+
+/* ------------------------------------------------------------- waveform */
+let peaks = null;
+function computePeaks(buf, cols) {
+  const out = [];
+  for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) {
+    const d = buf.getChannelData(c);
+    const per = Math.max(1, Math.floor(d.length / cols));
+    const arr = new Float32Array(cols * 2);
+    for (let i = 0; i < cols; i++) {
+      let mn = 1, mx = -1;
+      const s = i * per, e = Math.min(d.length, s + per);
+      for (let j = s; j < e; j += 8) { const v = d[j]; if (v < mn) mn = v; if (v > mx) mx = v; }
+      arr[i * 2] = mn; arr[i * 2 + 1] = mx;
+    }
+    out.push(arr);
+  }
+  return out;
+}
+function drawWave(cursor, light) {
+  const cv = $("#wave");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 600, h = 132;
+  if (cv.width !== Math.floor(w * dpr)) { cv.width = w * dpr; cv.height = h * dpr; peaks = null; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  if (!player.ready) {
+    ctx.fillStyle = "#6b7889"; ctx.font = "12px system-ui";
+    ctx.fillText("load an A/B preview to see the waveform", 12, h / 2);
+    return;
+  }
+  const cols = Math.max(120, Math.floor(w / 2));
+  if (!peaks) {
+    peaks = { A: computePeaks(player.bufs.A, cols), B: computePeaks(player.bufs.B, cols), cols: cols };
+  }
+  const mid = h / 2, amp = (h / 2 - 6);
+  const paint = (pk, color, alpha) => {
+    ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < pk.cols; i++) {
+      const x = i / pk.cols * w;
+      const a = pk.data[0][i * 2], b = pk.data[0][i * 2 + 1];
+      ctx.moveTo(x, mid - b * amp); ctx.lineTo(x, mid - a * amp);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
+  // A and B on top of each other: where they differ you see the colour fringe.
+  paint({ cols: cols, data: peaks.A }, "#4ea1ff", 0.75);
+  paint({ cols: cols, data: peaks.B }, "#ff9f43", 0.5);
+  ctx.strokeStyle = "#232a37"; ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+  const off = cursor != null ? cursor : player.offset;
+  const x = (off / player.duration) * w;
+  ctx.strokeStyle = "#e6ebf2"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+  ctx.fillStyle = "#4ea1ff"; ctx.font = "10px ui-monospace,monospace";
+  ctx.fillText("A original", 6, 12);
+  ctx.fillStyle = "#ff9f43"; ctx.fillText("B enhanced", 70, 12);
+  ctx.fillStyle = "#9aa7b8";
+  ctx.fillText(player.abxHidden ? "" : ("X = " + player.abxX), w - 60, 12);
+}
+
+/* ------------------------------------------------------------------ ABX */
+let abxHits = 0, abxTrials = 0;
+function abxNew() {
+  if (!player.ready) return;
+  player.abxX = Math.random() < 0.5 ? "A" : "B";
+  player.abxHidden = true;
+  player.switchTo(player.abxX);
+  $("#abxScore").textContent = abxHits + " / " + abxTrials;
+  $("#abxP").textContent = "";
+  drawWave();
+}
+function abxGuess(g) {
+  if (!player.ready || !player.abxHidden) return;
+  abxTrials++;
+  const hit = g === player.abxX;
+  if (hit) abxHits++;
+  player.abxHidden = false;
+  $("#abxScore").textContent = abxHits + " / " + abxTrials;
+  // two-alternative forced choice: the chance of at least this many hits
+  let p = 0;
+  for (let k = abxHits; k <= abxTrials; k++) p += binom(abxTrials, k) * Math.pow(0.5, abxTrials);
+  $("#abxP").textContent = (hit ? "correct – " : "no, X was " + player.abxX + " – ") +
+    "p(chance) ≈ " + p.toFixed(3) + (p < 0.05 ? " · significant" : "");
+  drawWave();
+}
+function binom(n, k) {
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = r * (n - i + 1) / i;
+  return r;
+}
+
+/* ------------------------------------------------------------------ util */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function fmtTime(s) {
+  if (!s || !isFinite(s)) return "–:––";
+  const m = Math.floor(s / 60), r = Math.floor(s % 60);
+  return m + ":" + String(r).padStart(2, "0");
+}
+function fmtSize(b) {
+  if (!b) return "–";
+  if (b > 1e9) return (b / 1e9).toFixed(2) + " GB";
+  if (b > 1e6) return (b / 1e6).toFixed(1) + " MB";
+  return (b / 1e3).toFixed(0) + " kB";
+}
+function fmtHz(f) { return f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + "k" : String(Math.round(f)); }
+
+boot();
+</script>
+</body>
+</html>
