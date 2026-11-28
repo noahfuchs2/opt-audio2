@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "optaudio"
+version = "0.1.0"
+description = "OptAudio Studio – local audio enhancement studio for downloaded music (bass, 3D/binaural spatialisation, repair, loudness) with A/B comparison UI."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Noah Fuchs" }]
+keywords = ["audio", "dsp", "mp3", "loudness", "binaural", "3d-audio", "hrtf", "eq", "mastering"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Topic :: Multimedia :: Sound/Audio :: Sound Synthesis",
+]
+
+dependencies = [
+    "numpy>=1.23",
+    "scipy>=1.9",
+    "soundfile>=0.12",
+    "fastapi>=0.100",
+    "uvicorn[standard]>=0.23",
+    "python-multipart>=0.0.6",
+    # Ships a self-contained ffmpeg binary (incl. libmp3lame/aac/opus/flac) so the
+    # studio works on a plain laptop without any system install.
+    "imageio-ffmpeg>=0.4.9",
+]
+
+[project.optional-dependencies]
+# Import of measured HRTF files (.sofa, HDF5 based) -> real measured binaural rendering.
+sofa = ["h5py>=3.7"]
+# Fetch music straight from the studio UI.
+fetch = ["yt-dlp>=2024.1.0"]
+# OPTIONAL, heavy, off by default: AI stem separation -> object based 3D audio.
+# Needs a lot of CPU time or a GPU (see docs/AI.md before renting anything).
+ai = ["demucs>=4.0", "torch>=2.0"]
+dev = ["pytest>=7.0", "httpx>=0.24"]
+
+[project.scripts]
+optaudio = "optaudio.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/noahfuchs2/opt-audio2"
+
+[tool.setuptools.packages.find]
+include = ["optaudio*"]
+
+[tool.setuptools.package-data]
+# The web studio is one self-contained HTML file and it MUST ship inside the
+# wheel: optaudio/server needs its __init__.py or setuptools' find_packages
+# skips the whole subpackage and `optaudio serve` 500s on an installed copy.
+"optaudio" = ["dsp/data/*.npz"]
+"optaudio.server" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
